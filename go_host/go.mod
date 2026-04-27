@@ -2,6 +2,4 @@ module go-host
 
 go 1.26.1
 
-require (
-	github.com/traefik/yaegi v0.16.1
-)
+require github.com/pkujhd/goloader v0.0.23

@@ -1,46 +1,33 @@
 package main
 
-import "C"
 import (
 	"fmt"
-	"os"
-	"path/filepath"
-	"reflect"
 	"unsafe"
 
-	"github.com/traefik/yaegi/interp"
-	"github.com/traefik/yaegi/stdlib"
+	"github.com/pkujhd/goloader"
 )
 
-var registrationDone = make(chan struct{})
-var i = interp.New(interp.Options{
-	// Pass environment variables as a slice of "KEY=VALUE" strings
-	Env: []string{
-		"APP_MODE=production",
-		"DEBUG=true",
-	},
-})
-
-//export GoHost_RegisterVendor
-func GoHost_RegisterVendor(ptr unsafe.Pointer) {
-	fmt.Println("From go-host: Hello")
-	symbols := (*map[string]map[string]reflect.Value)(ptr)
-	fmt.Println("From go-host: Ptr:", symbols)
-	i.Use(*symbols)
-	close(registrationDone)
-}
-
 func main() {
-	var err error
+	linker, err := goloader.ReadObjs([]string{"plguins/Test/symbols"}, []string{"main"})
 
-	i.Use(stdlib.Symbols)
-
-	<-registrationDone
-
-	data, err := os.ReadFile(filepath.Join("plugins", "Test", "main.go"))
-	i.Eval(string(data))
-
+	symPtr := make(map[string]uintptr)
+	err = goloader.RegSymbol(symPtr)
+	err = goloader.RegSymbol(symPtr)
 	if err != nil {
 		panic(err)
 	}
+
+	codeModule, err := goloader.Load(linker, symPtr)
+
+	runFuncPtr, ok := codeModule.Syms["main.main"]
+	if !ok || runFuncPtr == 0 {
+		panic(fmt.Errorf("Load error! not find function: %s", "main.main"))
+	}
+	funcPtrContainer := (uintptr)(unsafe.Pointer(&runFuncPtr))
+	runFunc := *(*func() any)(unsafe.Pointer(&funcPtrContainer))
+	res := runFunc()
+	fmt.Println("Success", res)
+
+	codeModule.Unload()
+	fmt.Println("Done")
 }

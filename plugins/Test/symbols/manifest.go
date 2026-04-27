@@ -1,17 +1,34 @@
 package main
 
-import "C"
-import "reflect"
-import "unsafe"
-import "runtime"
+import (
+	"fmt"
+	"reflect"
 
-var pinner runtime.Pinner
+	"github.com/joho/godotenv"
+)
+
 var Symbols = map[string]map[string]reflect.Value{}
 
-//export GetSymbols
-func GetSymbols() unsafe.Pointer {
-	pinner.Pin(&Symbols)
-	return unsafe.Pointer(&Symbols)
+func GetSymbols() *map[string]map[string]reflect.Value {
+
+	fmt.Println("symbols loaded")
+	return &Symbols
 }
 
-func main() {}
+func main() {
+	fmt.Printf("Map content: %v\n", Symbols)
+	Symbols["github.com/joho/godotenv/godotenv"] = map[string]reflect.Value{
+		// function, constant and variable definitions
+		"Exec":           reflect.ValueOf(godotenv.Exec),
+		"Load":           reflect.ValueOf(godotenv.Load),
+		"Marshal":        reflect.ValueOf(godotenv.Marshal),
+		"Overload":       reflect.ValueOf(godotenv.Overload),
+		"Parse":          reflect.ValueOf(godotenv.Parse),
+		"Read":           reflect.ValueOf(godotenv.Read),
+		"Unmarshal":      reflect.ValueOf(godotenv.Unmarshal),
+		"UnmarshalBytes": reflect.ValueOf(godotenv.UnmarshalBytes),
+		"Write":          reflect.ValueOf(godotenv.Write),
+	}
+	fmt.Printf("Map content: %v\n", Symbols)
+	fmt.Println("hello :)")
+}

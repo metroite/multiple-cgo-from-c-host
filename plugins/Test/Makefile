@@ -34,7 +34,7 @@ prep-symbols:
 
 	-@rm -rf $(SRC_DIR)/symbols
 	@mkdir -p $(SRC_DIR)/symbols
-	@printf "package main\n\nimport \"C\"\nimport \"reflect\"\nimport \"unsafe\"\nimport \"runtime\"\n\nvar pinner runtime.Pinner\nvar Symbols = map[string]map[string]reflect.Value{}\n\n//export GetSymbols\nfunc GetSymbols() unsafe.Pointer {\n\tpinner.Pin(&Symbols)\n\treturn unsafe.Pointer(&Symbols)\n}\n\nfunc main() {}\n" > $(SRC_DIR)/symbols/manifest.go; \
+	@printf "package main\n\nimport \"fmt\"\nimport \"reflect\"\n\nvar Symbols = map[string]map[string]reflect.Value{}\n\nfunc GetSymbols() *map[string]map[string]reflect.Value {\n\treturn &Symbols\n}\n\nfunc main() { fmt.Println(\"symbols loaded\") }\n" > $(SRC_DIR)/symbols/manifest.go; \
 
 	@echo Extracting Symbols in Plugin: $(PLUGIN_NAME)...
 	@$(GOLIST) -mod=mod -m -f '{{if and (not .Indirect) (not .Main)}}{{.Path}}{{end}}' all | xargs -I {} bash -c 'cd $(SRC_DIR)/symbols && echo -e "\t$$0" && yaegi extract -name main "$$0"' {}
@@ -43,5 +43,8 @@ prep-symbols:
 
 build-symbols:
 	@mkdir -p $(BUILD_DIR)/$(PLUGIN_NAME)
-	@OUT=$(abspath $(BUILD_DIR)/$(PLUGIN_NAME)/symbols); \
-	cd $(SRC_DIR)/symbols && $(GOBUILD) -o $$OUT -buildmode=c-shared .
+	@echo Compiling Symbols for Plugin: $(PLUGIN_NAME)...
+	@cd $(SRC_DIR)/symbols && GO111MODULE=on $(GOLIST) -export -deps -f '{{if .Export}}packagefile {{.ImportPath}}={{.Export}}{{end}}' . > importcfg
+	@OUT=$(abspath $(BUILD_DIR)/$(PLUGIN_NAME)/symbols.o); \
+	cd $(SRC_DIR)/symbols && GO111MODULE=on $(GOTOOL) compile -o $$OUT -importcfg importcfg manifest.go
+	@rm $(SRC_DIR)/symbols/importcfg
